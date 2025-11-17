@@ -168,6 +168,10 @@ class Commands:
                     "context",
                     "Automatically identify which files will need to be edited.",
                 ),
+                (
+                    "agent",
+                    "Agent mode with autonomous features (auto-commits, auto-lint, auto-test).",
+                ),
             ]
         )
 
@@ -196,6 +200,25 @@ class Commands:
             summarize_from_coder = False
         elif ef == "ask":
             summarize_from_coder = False
+        elif ef == "agent":
+            edit_format = "architect"
+            summarize_from_coder = False
+            self.io.tool_output("Entering agent mode with autonomous features enabled:")
+            self.io.tool_output("  - Auto-commits: ON")
+            self.io.tool_output("  - Auto-lint: ON")
+            self.io.tool_output("  - Auto-test: ON")
+            self.io.tool_output("  - Auto-accept architect: ON")
+            self.io.tool_output("  - Max reflections: 5 (increased for better self-correction)")
+            self.io.tool_output("")
+            raise SwitchCoder(
+                edit_format=edit_format,
+                auto_commits=True,
+                auto_lint=True,
+                auto_test=True,
+                auto_accept_architect=True,
+                max_reflections=5,
+                summarize_from_coder=summarize_from_coder,
+            )
 
         raise SwitchCoder(
             edit_format=edit_format,
@@ -1169,6 +1192,9 @@ class Commands:
     def completions_context(self):
         raise CommandCompletionException()
 
+    def completions_agent(self):
+        raise CommandCompletionException()
+
     def cmd_ask(self, args):
         """Ask questions about the code base without editing any files. If no prompt provided, switches to ask mode."""  # noqa
         return self._generic_chat_command(args, "ask")
@@ -1184,6 +1210,55 @@ class Commands:
     def cmd_context(self, args):
         """Enter context mode to see surrounding code context. If no prompt provided, switches to context mode."""  # noqa
         return self._generic_chat_command(args, "context", placeholder=args.strip() or None)
+
+    def cmd_agent(self, args):
+        """Enter agent mode with autonomous features enabled (auto-commits, auto-lint, auto-test). If no prompt provided, switches to agent mode."""  # noqa
+
+        if not args.strip():
+            # Switch to agent mode with autonomous features enabled
+            self.io.tool_output("Entering agent mode with autonomous features enabled:")
+            self.io.tool_output("  - Auto-commits: ON")
+            self.io.tool_output("  - Auto-lint: ON")
+            self.io.tool_output("  - Auto-test: ON")
+            self.io.tool_output("  - Auto-accept architect: ON")
+            self.io.tool_output("  - Max reflections: 5 (increased for better self-correction)")
+            self.io.tool_output("")
+
+            raise SwitchCoder(
+                edit_format="architect",
+                auto_commits=True,
+                auto_lint=True,
+                auto_test=True,
+                auto_accept_architect=True,
+                max_reflections=5,
+                summarize_from_coder=False,
+            )
+
+        # Execute task in agent mode
+        from aider.coders.base_coder import Coder
+
+        coder = Coder.create(
+            io=self.io,
+            from_coder=self.coder,
+            edit_format="architect",
+            auto_commits=True,
+            auto_lint=True,
+            auto_test=True,
+            auto_accept_architect=True,
+            max_reflections=5,
+            summarize_from_coder=False,
+        )
+
+        user_msg = args
+        coder.run(user_msg)
+
+        # Switch back to previous mode
+        raise SwitchCoder(
+            edit_format=self.coder.edit_format,
+            summarize_from_coder=False,
+            from_coder=coder,
+            show_announcements=False,
+        )
 
     def _generic_chat_command(self, args, edit_format, placeholder=None):
         if not args.strip():
